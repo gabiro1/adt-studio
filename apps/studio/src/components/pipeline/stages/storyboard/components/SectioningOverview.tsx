@@ -25,6 +25,8 @@ import { Plural, Trans } from "@lingui/react/macro"
 import { useLingui } from "@lingui/react/macro"
 import { toast } from "@/components/ui/sonner"
 import { cn } from "@/lib/utils"
+import { continuationExperimentEnabled, findContinuations } from "../../sectioning/continuation-experiment"
+import { ContinuationExperiment } from "../../sectioning/components/ContinuationExperiment"
 
 type DetailPanel = "preview" | "metadata" | "content" | "images" | "prunedImages"
 const ALL_PANELS: DetailPanel[] = ["preview", "metadata", "content", "images", "prunedImages"]
@@ -33,9 +35,10 @@ interface SectioningOverviewProps {
   bookLabel: string
   pages: PageSummaryItem[]
   onNavigateToSection?: (pageId: string, sectionIndex: number) => void
+  enableContinuationExperiment?: boolean
 }
 
-export function SectioningOverview({ bookLabel, pages, onNavigateToSection }: SectioningOverviewProps) {
+export function SectioningOverview({ bookLabel, pages, onNavigateToSection, enableContinuationExperiment = false }: SectioningOverviewProps) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
   const { apiKey } = useApiKey()
@@ -182,6 +185,12 @@ export function SectioningOverview({ bookLabel, pages, onNavigateToSection }: Se
     onSuccess: (_data, vars) => invalidatePages(vars.pageId),
   })
 
+  // The experiment uses the overview's existing queries. No requests are added
+  // to page opening or stage runs, and no additional writes are introduced.
+  const continuationAllowed = enableContinuationExperiment && !!onNavigateToSection &&
+    continuationExperimentEnabled(configQuery.data?.merged)
+  const continuations = findContinuations(pages, pageDetails, continuationAllowed)
+
   const isMutating = storyboardRunning || mergeMutation.isPending || mergeCrossPageMutation.isPending || cloneMutation.isPending || deleteMutation.isPending || togglePruneMutation.isPending
 
   if (isLoading) {
@@ -204,6 +213,13 @@ export function SectioningOverview({ bookLabel, pages, onNavigateToSection }: Se
   return (
     <div className="h-full overflow-auto">
       <div className="p-4 space-y-3">
+        {enableContinuationExperiment && onNavigateToSection && (
+          <ContinuationExperiment
+            candidates={continuations}
+            disabled={isMutating}
+            onReview={(pageId) => onNavigateToSection(pageId, 0)}
+          />
+        )}
         {/* Filter bar */}
         <div className="flex items-center gap-2">
           <SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground" />

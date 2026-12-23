@@ -219,6 +219,7 @@ export function SectioningView({ bookLabel, selectedPageId: selectedPageIdProp, 
       <SectioningOverview
         bookLabel={bookLabel}
         pages={pageList}
+        enableContinuationExperiment
         onNavigateToSection={(pageId) => {
           setOverviewMode(false)
           setSelectedPageId(pageId)
